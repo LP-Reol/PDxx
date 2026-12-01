@@ -1,27 +1,29 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
-<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
   <POU Name="FB_SDO" Id="{f43d99bc-fbd3-430f-b122-3078916312ee}" SpecialFunc="None">
-    <Declaration><![CDATA[FUNCTION_BLOCK FB_SDO
+    <Declaration><![CDATA[
+FUNCTION_BLOCK FB_SDO
 VAR_INPUT
 	bStartReading	: BOOL;		(* only reset to FALSE after ReadDataAvailable=TRUE*)
 	bStartWriting	: BOOL;		(* only reset to FALSE after WriteDataFinished=TRUE*)
-END_VAR
-VAR
 	CO_Name			: STRING[255] := 'UNNAMED CANopen Object';
 	CO_Index		: DWORD;	(* This is the Index of the CANopen Object Dictionary Entry*)
 	CO_SubIndex		: DWORD;	(* This is the Sub-Index of the CANopen Object Dictionary Entry*)
 	DataLength		: DWORD;	(* This is the Length of the CANopen Object Dictionary Entry*)
 	stCANopenDevice	: REFERENCE TO ST_CANopenDevice;
+END_VAR
+VAR_OUTPUT
+	ReadDataAvailable	: BOOL;
+	WriteDataFinished	: BOOL;
+	Error				: DWORD;
+END_VAR
+VAR
 	ReadData		: ARRAY[0..255] OF BYTE;
-    WriteData		: ARRAY[0..255] OF BYTE; (* This array contains the data to be written to the CANopen Object Dictionary*)
-    ReadDataAvailable:BOOL;
-	WriteDataFinished:BOOL;
-    Error			: DWORD;
-    ReadState		: BYTE := 0;
+	WriteData		: ARRAY[0..255] OF BYTE;	(* This array contains the data to be written to the CANopen Object Dictionary*)
+	ReadState		: BYTE := 0;
 	WriteState		: BYTE := 0;
-    ADSRead 		: ADSREAD;
+	ADSRead			: ADSREAD;
 	ADSWrite		: ADSWRITE;
-
 END_VAR
 ]]></Declaration>
     <Implementation>
