@@ -87,7 +87,13 @@ VAR
 	stControlWord : ST_PDxx_ControlWord;
 
 	Simulate			: FB_PDxxSimulation;
-	
+
+	// once a second, every 200 ms while the drive is in Fault (the fault reset waits for a clear register)
+	tonErrorReadInterval	: TON;
+	bReadErrorRegister		: BOOL := TRUE;
+	bReadNumberOfErrors		: BOOL := TRUE;
+	bReadErrorFields		: ARRAY[1..8] OF BOOL;
+	nErrorField				: USINT;
 END_VAR
 ]]></Declaration>
     <Implementation>
@@ -300,25 +306,40 @@ stIO.Input8 := stPDOs.TxPDO_4_60FDh_DigitalInputs.23;
     <Action Name="CheckForErrors" Id="{48e8621d-1456-4550-91c6-71a925462dae}">
       <Implementation>
         <ST><![CDATA[
-fbSdoErrorRegister(bStartReading := TRUE);
+// once a second, every 200 ms while the drive is in Fault (the fault reset waits for a clear error register)
+tonErrorReadInterval(IN := tonErrorReadInterval.Q = FALSE, PT := SEL(stStatusWord.Fault = TRUE, T#1S, T#200MS));
+IF tonErrorReadInterval.Q = TRUE THEN
+	bReadErrorRegister	:= TRUE;
+	bReadNumberOfErrors	:= TRUE;
+END_IF
+
+fbSdoErrorRegister(bStartReading := bReadErrorRegister = TRUE);
 IF fbSdoErrorRegister.ReadDataAvailable THEN
 	fbSdoErrorRegisterValue := fbSdoErrorRegister.GetReadDataAsUSINT();
 	Status.bHasError := fbSdoErrorRegisterValue <> 0;
 	Status.stErrorRegister := ParseErrorRegister(fbSdoErrorRegisterValue);
+	bReadErrorRegister := FALSE;
 END_IF
 
-fbSdoNumberOfErrors(bStartReading := TRUE);
+fbSdoNumberOfErrors(bStartReading := bReadNumberOfErrors = TRUE);
 IF fbSdoNumberOfErrors.ReadDataAvailable THEN
 	fbSdoNumberOfErrorsValue := fbSdoNumberOfErrors.GetReadDataAsUSINT();
 	Status.nNumErrors := fbSdoNumberOfErrorsValue;
+	IF bReadNumberOfErrors = TRUE THEN
+		FOR nErrorField := 1 TO 8 DO
+			bReadErrorFields[nErrorField] := nErrorField <= Status.nNumErrors;
+		END_FOR
+	END_IF
+	bReadNumberOfErrors := FALSE;
 END_IF
 
 // Check for error field 1
 IF Status.nNumErrors >= 1 THEN
-	fbSdoErrorField_1(bStartReading := TRUE);
+	fbSdoErrorField_1(bStartReading := bReadErrorFields[1] = TRUE);
 	IF fbSdoErrorField_1.ReadDataAvailable THEN
 		fbSdoErrorFieldValue[1] := fbSdoErrorField_1.GetReadDataAsUDINT();
 		Status.ErrorField[1] := ParseErrorField(fbSdoErrorFieldValue[1]);
+		bReadErrorFields[1] := FALSE;
 	END_IF
 ELSE
 	fbSdoErrorFieldValue[1] := 0;
@@ -327,10 +348,11 @@ END_IF
 
 // Check for error field 2
 IF Status.nNumErrors >= 2 THEN
-	fbSdoErrorField_2(bStartReading := TRUE);
+	fbSdoErrorField_2(bStartReading := bReadErrorFields[2] = TRUE);
 	IF fbSdoErrorField_2.ReadDataAvailable THEN
 		fbSdoErrorFieldValue[2] := fbSdoErrorField_2.GetReadDataAsUDINT();
 		Status.ErrorField[2] := ParseErrorField(fbSdoErrorFieldValue[2]);
+		bReadErrorFields[2] := FALSE;
 	END_IF
 ELSE
 	fbSdoErrorFieldValue[2] := 0;
@@ -339,10 +361,11 @@ END_IF
 
 // Check for error field 3
 IF Status.nNumErrors >= 3 THEN
-	fbSdoErrorField_3(bStartReading := TRUE);
+	fbSdoErrorField_3(bStartReading := bReadErrorFields[3] = TRUE);
 	IF fbSdoErrorField_3.ReadDataAvailable THEN
 		fbSdoErrorFieldValue[3] := fbSdoErrorField_3.GetReadDataAsUDINT();
 		Status.ErrorField[3] := ParseErrorField(fbSdoErrorFieldValue[3]);
+		bReadErrorFields[3] := FALSE;
 	END_IF
 ELSE
 	fbSdoErrorFieldValue[3] := 0;
@@ -351,10 +374,11 @@ END_IF
 
 // Check for error field 4
 IF Status.nNumErrors >= 4 THEN
-	fbSdoErrorField_4(bStartReading := TRUE);
+	fbSdoErrorField_4(bStartReading := bReadErrorFields[4] = TRUE);
 	IF fbSdoErrorField_4.ReadDataAvailable THEN
 		fbSdoErrorFieldValue[4] := fbSdoErrorField_4.GetReadDataAsUDINT();
 		Status.ErrorField[4] := ParseErrorField(fbSdoErrorFieldValue[4]);
+		bReadErrorFields[4] := FALSE;
 	END_IF
 ELSE
 	fbSdoErrorFieldValue[4] := 0;
@@ -363,10 +387,11 @@ END_IF
 
 // Check for error field 5
 IF Status.nNumErrors >= 5 THEN
-	fbSdoErrorField_5(bStartReading := TRUE);
+	fbSdoErrorField_5(bStartReading := bReadErrorFields[5] = TRUE);
 	IF fbSdoErrorField_5.ReadDataAvailable THEN
 		fbSdoErrorFieldValue[5] := fbSdoErrorField_5.GetReadDataAsUDINT();
 		Status.ErrorField[5] := ParseErrorField(fbSdoErrorFieldValue[5]);
+		bReadErrorFields[5] := FALSE;
 	END_IF
 ELSE
 	fbSdoErrorFieldValue[5] := 0;
@@ -375,10 +400,11 @@ END_IF
 
 // Check for error field 6
 IF Status.nNumErrors >= 6 THEN
-	fbSdoErrorField_6(bStartReading := TRUE);
+	fbSdoErrorField_6(bStartReading := bReadErrorFields[6] = TRUE);
 	IF fbSdoErrorField_6.ReadDataAvailable THEN
 		fbSdoErrorFieldValue[6] := fbSdoErrorField_6.GetReadDataAsUDINT();
 		Status.ErrorField[6] := ParseErrorField(fbSdoErrorFieldValue[6]);
+		bReadErrorFields[6] := FALSE;
 	END_IF
 ELSE
 	fbSdoErrorFieldValue[6] := 0;
@@ -387,10 +413,11 @@ END_IF
 
 // Check for error field 7
 IF Status.nNumErrors >= 7 THEN
-	fbSdoErrorField_7(bStartReading := TRUE);
+	fbSdoErrorField_7(bStartReading := bReadErrorFields[7] = TRUE);
 	IF fbSdoErrorField_7.ReadDataAvailable THEN
 		fbSdoErrorFieldValue[7] := fbSdoErrorField_7.GetReadDataAsUDINT();
 		Status.ErrorField[7] := ParseErrorField(fbSdoErrorFieldValue[7]);
+		bReadErrorFields[7] := FALSE;
 	END_IF
 ELSE
 	fbSdoErrorFieldValue[7] := 0;
@@ -399,10 +426,11 @@ END_IF
 
 // Check for error field 8
 IF Status.nNumErrors >= 8 THEN
-	fbSdoErrorField_8(bStartReading := TRUE);
+	fbSdoErrorField_8(bStartReading := bReadErrorFields[8] = TRUE);
 	IF fbSdoErrorField_8.ReadDataAvailable THEN
 		fbSdoErrorFieldValue[8] := fbSdoErrorField_8.GetReadDataAsUDINT();
 		Status.ErrorField[8] := ParseErrorField(fbSdoErrorFieldValue[8]);
+		bReadErrorFields[8] := FALSE;
 	END_IF
 ELSE
 	fbSdoErrorFieldValue[8] := 0;
